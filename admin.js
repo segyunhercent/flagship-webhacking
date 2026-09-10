@@ -13,6 +13,7 @@
   const esc = (value = '') => String(value).replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);
   const date = (value) => value ? new Intl.DateTimeFormat('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : '-';
   const size = (bytes) => !bytes ? '-' : bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
+  const dateTimeLocal = (value) => { const target = new Date(value); if (Number.isNaN(target.getTime())) return ''; const part = (number) => String(number).padStart(2, '0'); return `${target.getFullYear()}-${part(target.getMonth() + 1)}-${part(target.getDate())}T${part(target.getHours())}:${part(target.getMinutes())}`; };
 
   function toast(message, error = false) {
     const el = document.querySelector('#toast');
@@ -59,8 +60,8 @@
         previousMonth = weekStart.getMonth();
       }
       column.days.forEach((day) => {
-        const label = `${new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }).format(day.date)} · 제출 ${day.count}건`;
-        cells.push(`<button type="button" class="grass-cell level-${day.level}${day.future ? ' future' : ''}" data-grass-date="${day.key}" aria-label="${label}" title="${label}" ${day.count === 0 || day.future ? 'disabled' : ''}></button>`);
+        const label = `${new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }).format(day.date)} · 제출 ${day.count}건${day.lateCount ? ` · 지각 ${day.lateCount}건` : ''}`;
+        cells.push(`<button type="button" class="grass-cell level-${day.level}${day.lateCount ? ' late' : ''}${day.future ? ' future' : ''}" data-grass-date="${day.key}" aria-label="${label}" title="${label}" ${day.count === 0 || day.future ? 'disabled' : ''}></button>`);
       });
     });
 
@@ -88,7 +89,7 @@
           </div>
         </div>
       </div>
-      <div class="grass-footer"><span>최근 16주 · 일요일 시작</span><div class="grass-legend"><span>적음</span><i class="level-0"></i><i class="level-1"></i><i class="level-2"></i><i class="level-3"></i><i class="level-4"></i><span>많음</span></div></div>
+      <div class="grass-footer"><span>최근 16주 · 일요일 시작</span><div class="grass-legend"><span>정시</span><i class="level-0"></i><i class="level-1"></i><i class="level-2"></i><i class="level-3"></i><i class="level-4"></i><span>많음</span><i class="late"></i><span>지각</span></div></div>
     </section>`;
   }
 
@@ -113,7 +114,7 @@
   function submissions() {
     return `${head('REVIEW QUEUE', '제출 검사', 'private 저장소의 제출 파일을 확인하고 점수와 피드백을 기록하세요.')}
       <div class="toolbar"><div class="search"><input id="adminSearch" placeholder="학생, 과제 또는 파일명 검색" /></div><select id="statusFilter"><option value="all">전체 상태</option><option value="submitted">검사 대기</option><option value="graded">채점 완료</option></select></div>
-      <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>STUDENT</th><th>ASSIGNMENT</th><th>FILE</th><th>SUBMITTED</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>${data.submissions.map((item) => { const review = reviewFor(item.reviews); return `<tr data-search="${esc(`${item.profiles?.display_name} ${item.assignments?.title} ${item.original_file_name}`.toLowerCase())}" data-status="${item.status}"><td><div class="student"><span class="avatar">${esc(item.profiles?.display_name?.[0] || '?')}</span><strong>${esc(item.profiles?.display_name || '알 수 없음')}</strong></div></td><td>${esc(item.assignments?.title || '-')}</td><td>${esc(item.original_file_name)}</td><td>${date(item.submitted_at)}</td><td><span class="status ${item.status === 'graded' ? 'done' : 'wait'}">${item.status === 'graded' ? `${review?.score ?? '-'}점` : '검사 대기'}</span></td><td class="actions"><button class="small-btn" data-view-file="${item.id}">파일</button><button class="small-btn" data-review-id="${item.id}">${item.status === 'graded' ? '수정' : '채점'}</button><button class="danger-btn" data-delete-submission="${item.id}">삭제</button></td></tr>`; }).join('')}</tbody></table></div>`;
+      <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>STUDENT</th><th>ASSIGNMENT</th><th>FILE</th><th>SUBMITTED</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>${data.submissions.map((item) => { const review = reviewFor(item.reviews); const late = window.flagshipActivity.isLateSubmission(item); const statusText = late ? '지각 제출' : item.status === 'graded' ? `${review?.score ?? '-'}점` : '검사 대기'; return `<tr data-search="${esc(`${item.profiles?.display_name} ${item.assignments?.title} ${item.original_file_name}`.toLowerCase())}" data-status="${item.status}"><td><div class="student"><span class="avatar">${esc(item.profiles?.display_name?.[0] || '?')}</span><strong>${esc(item.profiles?.display_name || '알 수 없음')}</strong></div></td><td>${esc(item.assignments?.title || '-')}</td><td>${esc(item.original_file_name)}</td><td>${date(item.submitted_at)}</td><td><span class="status ${late ? 'late' : item.status === 'graded' ? 'done' : 'wait'}">${statusText}</span></td><td class="actions"><button class="small-btn" data-view-file="${item.id}">파일</button><button class="small-btn" data-review-id="${item.id}">${item.status === 'graded' ? '수정' : '채점'}</button><button class="danger-btn" data-delete-submission="${item.id}">삭제</button></td></tr>`; }).join('')}</tbody></table></div>`;
   }
 
   function assignments() {
@@ -184,7 +185,7 @@
       ? '전체 학생'
       : data.profiles.find((profile) => profile.id === activityStudent)?.display_name || '선택 학생';
     const displayDate = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(`${dateKey}T00:00:00`));
-    openModal(`<span class="eyebrow">DAILY SUBMISSIONS / ${esc(selectedName)}</span><h2 id="modalTitle">${displayDate}</h2><p class="modal-desc">이날 제출된 과제 ${matches.length}건입니다.</p><div class="day-activity-list">${matches.map((item) => { const review = reviewFor(item.reviews); return `<div class="day-activity-row"><span class="activity-icon">${esc(item.profiles?.display_name?.[0] || '?')}</span><div><strong>${esc(item.profiles?.display_name || '알 수 없음')} · ${esc(item.assignments?.title || '삭제된 과제')}</strong><small>${esc(item.original_file_name)} · ${date(item.submitted_at)}</small></div><span class="status ${item.status === 'graded' ? 'done' : 'wait'}">${item.status === 'graded' ? `${review?.score ?? '-'}점` : '검사 대기'}</span></div>`; }).join('')}</div><div class="modal-actions"><button class="secondary-btn" data-close-day>닫기</button><button class="primary-btn" data-open-review-queue>제출 검사로 이동 →</button></div>`);
+    openModal(`<span class="eyebrow">DAILY SUBMISSIONS / ${esc(selectedName)}</span><h2 id="modalTitle">${displayDate}</h2><p class="modal-desc">이날 제출된 과제 ${matches.length}건입니다.</p><div class="day-activity-list">${matches.map((item) => { const review = reviewFor(item.reviews); const late = window.flagshipActivity.isLateSubmission(item); return `<div class="day-activity-row"><span class="activity-icon">${esc(item.profiles?.display_name?.[0] || '?')}</span><div><strong>${esc(item.profiles?.display_name || '알 수 없음')} · ${esc(item.assignments?.title || '삭제된 과제')}</strong><small>${esc(item.original_file_name)} · ${date(item.submitted_at)}${late ? ' · 지각 제출' : ''}</small></div><span class="status ${late ? 'late' : item.status === 'graded' ? 'done' : 'wait'}">${late ? '지각' : item.status === 'graded' ? `${review?.score ?? '-'}점` : '검사 대기'}</span></div>`; }).join('')}</div><div class="modal-actions"><button class="secondary-btn" data-close-day>닫기</button><button class="primary-btn" data-open-review-queue>제출 검사로 이동 →</button></div>`);
     document.querySelector('[data-close-day]').addEventListener('click', closeModal);
     document.querySelector('[data-open-review-queue]').addEventListener('click', () => { closeModal(); location.hash = 'submissions'; });
   }
@@ -196,7 +197,7 @@
   }
 
   function assignmentModal(item = null) {
-    openModal(`<span class="eyebrow">${item ? 'EDIT ASSIGNMENT' : 'NEW ASSIGNMENT'}</span><h2 id="modalTitle">${item ? '과제 수정' : '새 과제 만들기'}</h2><p class="modal-desc">저장 후 공개된 과제는 모든 교육생 화면에 표시됩니다.</p><form id="assignmentForm"><div class="field"><label>과제 코드</label><input name="code" required value="${esc(item?.code || '')}" placeholder="A-04" /></div><div class="field"><label>과제명</label><input name="title" required value="${esc(item?.title || '')}" /></div><div class="field"><label>설명</label><textarea name="description" required>${esc(item?.description || '')}</textarea></div><div class="field"><label>마감일</label><input name="due_at" type="datetime-local" required value="${item ? new Date(item.due_at).toISOString().slice(0,16) : ''}" /></div><div class="field"><label><input name="is_published" type="checkbox" ${item?.is_published ? 'checked' : ''} style="width:auto" /> 교육생에게 공개</label></div><div class="modal-actions"><button type="button" class="secondary-btn" data-close>취소</button><button class="primary-btn">저장</button></div></form>`);
+    openModal(`<span class="eyebrow">${item ? 'EDIT ASSIGNMENT' : 'NEW ASSIGNMENT'}</span><h2 id="modalTitle">${item ? '과제 수정' : '새 과제 만들기'}</h2><p class="modal-desc">저장 후 공개된 과제는 모든 교육생 화면에 표시됩니다.</p><form id="assignmentForm"><div class="field"><label>과제 코드</label><input name="code" required value="${esc(item?.code || '')}" placeholder="A-04" /></div><div class="field"><label>과제명</label><input name="title" required value="${esc(item?.title || '')}" /></div><div class="field"><label>설명</label><textarea name="description" required>${esc(item?.description || '')}</textarea></div><div class="field"><label>마감 일시 (KST)</label><input name="due_at" type="datetime-local" required value="${dateTimeLocal(item?.due_at)}" /></div><div class="field"><label><input name="is_published" type="checkbox" ${item?.is_published ? 'checked' : ''} style="width:auto" /> 교육생에게 공개</label></div><div class="modal-actions"><button type="button" class="secondary-btn" data-close>취소</button><button class="primary-btn">저장</button></div></form>`);
     document.querySelector('[data-close]').addEventListener('click', closeModal);
     document.querySelector('#assignmentForm').addEventListener('submit', async (event) => {
       event.preventDefault(); const fd = new FormData(event.target); const button = event.target.querySelector('.primary-btn'); button.disabled = true;

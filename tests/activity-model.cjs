@@ -3,9 +3,9 @@ require('../activity-model.js');
 
 const today = new Date(2026, 7, 20, 12, 0, 0);
 const submissions = [
-  { id: 'today-1', student_id: 'student-a', submitted_at: new Date(2026, 7, 20, 9, 0, 0).toISOString() },
-  { id: 'today-2', student_id: 'student-b', submitted_at: new Date(2026, 7, 20, 10, 0, 0).toISOString() },
-  { id: 'yesterday', student_id: 'student-a', submitted_at: new Date(2026, 7, 19, 15, 0, 0).toISOString() },
+  { id: 'today-1', student_id: 'student-a', submitted_at: new Date(2026, 7, 20, 9, 0, 0).toISOString(), assignments: { due_at: new Date(2026, 7, 20, 12, 0, 0).toISOString() } },
+  { id: 'today-2', student_id: 'student-b', submitted_at: new Date(2026, 7, 20, 10, 0, 0).toISOString(), assignments: { due_at: new Date(2026, 7, 20, 9, 30, 0).toISOString() } },
+  { id: 'yesterday', student_id: 'student-a', submitted_at: new Date(2026, 7, 19, 15, 0, 0).toISOString(), assignments: { due_at: new Date(2026, 7, 19, 16, 0, 0).toISOString() } },
   { id: 'outside-range', student_id: 'student-a', submitted_at: new Date(2025, 0, 1, 12, 0, 0).toISOString() },
 ];
 
@@ -15,6 +15,7 @@ assert.equal(all.filtered.length, 3, '16주 밖의 제출은 요약에서 제외
 assert.equal(all.activeDays, 2, '활동 날짜 집계가 일치해야 합니다.');
 assert.equal(all.activeStudents, 2, '참여 학생 집계가 일치해야 합니다.');
 assert.equal(all.counts.get('2026-08-20'), 2, '같은 날짜의 제출을 합산해야 합니다.');
+assert.equal(all.lateCounts.get('2026-08-20'), 1, '마감 시각을 넘긴 제출을 따로 집계해야 합니다.');
 
 const studentA = globalThis.flagshipActivity.buildActivityModel(submissions, { today, weeks: 16, studentId: 'student-a' });
 assert.equal(studentA.filtered.length, 2, '학생 필터는 해당 학생의 기간 내 제출만 남겨야 합니다.');
@@ -22,6 +23,9 @@ assert.equal(studentA.activeStudents, 1, '학생 필터 적용 시 참여 학생
 
 const todayCell = all.days.find((day) => day.key === '2026-08-20');
 assert.equal(todayCell.level, 2, '제출 2건은 두 번째 색 농도를 사용해야 합니다.');
+assert.equal(todayCell.lateCount, 1, '지각 제출이 포함된 날짜는 지각 개수를 보관해야 합니다.');
+assert.equal(globalThis.flagshipActivity.isLateSubmission(submissions[1]), true, '제출 시각이 마감 시각 이후면 지각 제출이어야 합니다.');
+assert.equal(globalThis.flagshipActivity.isLateSubmission(submissions[0]), false, '마감 전 제출은 지각 제출이 아니어야 합니다.');
 assert.equal(all.days.filter((day) => day.future).length, 2, '목요일 기준 금·토요일은 미래 블록이어야 합니다.');
 
 console.log('activity-model: all assertions passed');

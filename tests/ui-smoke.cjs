@@ -42,6 +42,7 @@ const fs = require('fs');
   const studentScript = fs.readFileSync(path.join(process.cwd(), 'app-v2.js'), 'utf8');
   const adminHtml = fs.readFileSync(path.join(process.cwd(), 'admin.html'), 'utf8');
   const adminScript = fs.readFileSync(path.join(process.cwd(), 'admin.js'), 'utf8');
+  const backendScript = fs.readFileSync(path.join(process.cwd(), 'backend.js'), 'utf8');
   const notificationScript = fs.readFileSync(path.join(process.cwd(), 'notification-state.js'), 'utf8');
   const reviewScript = fs.readFileSync(path.join(process.cwd(), 'review-model.js'), 'utf8');
   const submissionScript = fs.readFileSync(path.join(process.cwd(), 'submission-model.js'), 'utf8');
@@ -88,6 +89,19 @@ const fs = require('fs');
   }
   if (!adminScript.includes('로그인 계정, 프로필, 제출물과 피드백이 모두 영구 삭제')) {
     throw new Error('관리자 멤버 삭제 경고 문구가 충분하지 않습니다.');
+  }
+  if (!adminScript.includes('마감 일시 (KST)') || !adminScript.includes('dateTimeLocal(item?.due_at)')) {
+    throw new Error('관리자 과제 마감 시각 입력이 연결되지 않았습니다.');
+  }
+  if (!adminScript.includes('day.lateCount') || !adminScript.includes('지각 제출') || !backendScript.includes('assignments(title, due_at)')) {
+    throw new Error('지각 제출 잔디 데이터 또는 상태 표시가 연결되지 않았습니다.');
+  }
+  if (!reviewScript.includes('function first')) {
+    throw new Error('피드백 표시 모듈이 손상되었습니다.');
+  }
+  const adminStyles = fs.readFileSync(path.join(process.cwd(), 'admin.css'), 'utf8');
+  if (!adminStyles.includes('.grass-cell.late') || !adminStyles.includes('.status.late')) {
+    throw new Error('지각 제출 색상 스타일이 없습니다.');
   }
   if (!studentScript.includes('https://dreamhack.io/lecture/paths/web-hacking-advanced')) {
     throw new Error('지정된 Dreamhack Web Hacking Advanced Path 링크가 없습니다.');

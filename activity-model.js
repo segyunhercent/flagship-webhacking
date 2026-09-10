@@ -5,6 +5,14 @@
     return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
   }
 
+  function isLateSubmission(item) {
+    const submittedAt = new Date(item?.submitted_at);
+    const dueAt = new Date(item?.assignments?.due_at || item?.due_at);
+    return !Number.isNaN(submittedAt.getTime())
+      && !Number.isNaN(dueAt.getTime())
+      && submittedAt > dueAt;
+  }
+
   function buildActivityModel(submissions, options = {}) {
     const weeks = Math.max(1, Number(options.weeks) || 16);
     const studentId = options.studentId || 'all';
@@ -25,10 +33,12 @@
     });
 
     const counts = new Map();
+    const lateCounts = new Map();
     const byDate = new Map();
     filtered.forEach((item) => {
       const key = localDateKey(item.submitted_at);
       counts.set(key, (counts.get(key) || 0) + 1);
+      if (isLateSubmission(item)) lateCounts.set(key, (lateCounts.get(key) || 0) + 1);
       byDate.set(key, [...(byDate.get(key) || []), item]);
     });
 
@@ -42,10 +52,12 @@
         current.setDate(weekStart.getDate() + day);
         const key = localDateKey(current);
         const count = counts.get(key) || 0;
+        const lateCount = lateCounts.get(key) || 0;
         days.push({
           date: current,
           key,
           count,
+          lateCount,
           future: current > today,
           level: count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 6 ? 3 : 4,
         });
@@ -61,11 +73,12 @@
       days: columns.flatMap((column) => column.days),
       filtered,
       counts,
+      lateCounts,
       byDate,
       activeDays: counts.size,
       activeStudents: new Set(filtered.map((item) => item.student_id)).size,
     };
   }
 
-  root.flagshipActivity = { localDateKey, buildActivityModel };
+  root.flagshipActivity = { localDateKey, isLateSubmission, buildActivityModel };
 })(typeof window === 'undefined' ? globalThis : window);

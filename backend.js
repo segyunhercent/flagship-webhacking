@@ -200,7 +200,7 @@
       client.from('profiles').select('id, display_name, role, created_at').order('created_at'),
       client.from('curriculum_weeks').select('*').order('week_number'),
       client.from('assignments').select('*').order('due_at'),
-      client.from('submissions').select('*, profiles!submissions_student_id_fkey(display_name), assignments(title), reviews(*)').order('submitted_at', { ascending: false }),
+      client.from('submissions').select('*, profiles!submissions_student_id_fkey(display_name), assignments(title, due_at), reviews(*)').order('submitted_at', { ascending: false }),
       client.from('resources').select('*').order('created_at', { ascending: false }),
     ]);
     const failed = [profiles, curriculum, assignments, submissions, resources].find((result) => result.error);

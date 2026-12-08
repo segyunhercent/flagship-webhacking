@@ -1,6 +1,6 @@
 # FLAGSHIP 개강 체크리스트 — 2026-08-31
 
-공개 사이트: https://katarinabluu-gosegulover.github.io/flagship-webhacking/
+공개 사이트: https://segyunhercent.github.io/flagship-webhacking/
 
 ## 필수 완료
 
